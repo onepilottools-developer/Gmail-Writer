@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OnePilot AI - Solid Gmail Writer</title>
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    <style>
+        :root { --primary: #6366f1; --bg: #f8fafc; --text: #1e293b; }
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; background: var(--bg); display: flex; justify-content: center; padding: 40px 20px; margin: 0; }
+        
+        .card { width: 100%; max-width: 600px; background: white; border-radius: 24px; padding: 35px; box-shadow: 0 15px 40px rgba(0,0,0,0.06); border: 1px solid #eef2f6; }
+        
+        h2 { text-align: center; color: var(--text); font-weight: 800; margin-bottom: 25px; font-size: 26px; }
+        h2 span { color: var(--primary); }
+
+        textarea { width: 100%; border: 2px solid #edf2f7; border-radius: 18px; padding: 20px; font-size: 16px; outline: none; transition: 0.3s; background: #fcfdfe; box-sizing: border-box; resize: none; }
+        textarea:focus { border-color: var(--primary); background: #fff; box-shadow: 0 0 0 5px rgba(99,102,241,0.1); }
+
+        .gen-btn { width: 100%; background: #000; color: #fff; border: none; padding: 18px; border-radius: 16px; font-size: 16px; font-weight: 700; cursor: pointer; margin: 20px 0; display: flex; align-items: center; justify-content: center; gap: 10px; transition: 0.2s; }
+        .gen-btn:hover { background: #1a1a1a; transform: translateY(-1px); }
+
+        .result-box { margin-top: 25px; border-radius: 20px; border: 1px solid #e2e8f0; background: #fff; display: none; overflow: hidden; }
+        .result-box.active { display: block; animation: fadeInUp 0.5s ease; }
+        
+        .result-header { background: #f8fafc; padding: 14px 20px; border-bottom: 1px solid #e2e8f0; font-weight: 700; color: #64748b; font-size: 13px; display: flex; align-items: center; gap: 8px; }
+        
+        #emailContent { padding: 30px; line-height: 1.8; color: #334155; font-size: 15px; white-space: pre-wrap; }
+        
+        /* Subject Bold Styling */
+        .subject-line { font-weight: 800; color: #000; font-size: 17px; display: block; margin-bottom: 15px; border-bottom: 1px solid #f1f5f9; padding-bottom: 10px; }
+
+        .loader { display: none; text-align: center; color: var(--primary); font-weight: 700; padding: 15px; }
+        
+        .action-row { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; padding: 0 25px 25px; }
+        .btn-action { padding: 14px; border-radius: 12px; border: 1px solid #e2e8f0; background: #fff; cursor: pointer; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; transition: 0.2s; }
+        .btn-action:hover { background: #f8fafc; border-color: #cbd5e1; }
+        .btn-gmail { background: #fff1f1; color: #dc2626; border-color: #fee2e2; }
+
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h2>OnePilot AI <span>Writer</span></h2>
+    
+    <textarea id="promptInput" rows="4" placeholder="Bahi, topic likhein (e.g. Leave for sister's wedding for 5 days)"></textarea>
+
+    <button class="gen-btn" id="generateBtn">
+        <span class="material-icons">bolt</span> Generate Email
+    </button>
+
+    <div id="loader" class="loader">Bahi, AI likh raha hai...</div>
+
+    <div class="result-box" id="resultBox">
+        <div class="result-header"><span class="material-icons" style="font-size: 16px;">verified</span> GENERATED DRAFT</div>
+        <div id="emailContent"></div>
+        
+        <div class="action-row">
+            <button class="btn-action" onclick="copyContent()"><span class="material-icons">content_copy</span> Copy</button>
+            <button class="btn-action btn-gmail" onclick="openGmail()"><span class="material-icons">mail</span> Gmail</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const WORKER_URL = "https://aged-tooth-2ed0.onepilottools.workers.dev/";
+
+    async function generateEmail() {
+        const prompt = document.getElementById('promptInput').value;
+        if(!prompt) return alert("Bahi, topic to likhein!");
+
+        document.getElementById('loader').style.display = 'block';
+        document.getElementById('resultBox').classList.remove('active');
+
+        try {
+            const response = await fetch(WORKER_URL, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ prompt: prompt })
+            });
+            const data = await response.json();
+            
+            let rawText = data.response || "Bahi connection error!";
+            
+            // Logic to Bold the Subject line
+            if(rawText.includes("Subject:")) {
+                const parts = rawText.split('\n');
+                const subject = parts[0];
+                const body = parts.slice(1).join('\n');
+                document.getElementById('emailContent').innerHTML = `<span class="subject-line">${subject}</span>${body}`;
+            } else {
+                document.getElementById('emailContent').innerText = rawText;
+            }
+
+            document.getElementById('resultBox').classList.add('active');
+        } catch(e) {
+            alert("Error: Worker connect nahi hua!");
+        } finally {
+            document.getElementById('loader').style.display = 'none';
+        }
+    }
+
+    function copyContent() {
+        const text = document.getElementById('emailContent').innerText;
+        navigator.clipboard.writeText(text);
+        alert("Bahi, Copy ho gaya!");
+    }
+
+    function openGmail() {
+        const text = encodeURIComponent(document.getElementById('emailContent').innerText);
+        window.open(`https://mail.google.com/mail/?view=cm&fs=1&body=${text}`, '_blank');
+    }
+
+    document.getElementById('generateBtn').onclick = generateEmail;
+    
+    // Enter key support
+    document.getElementById('promptInput').onkeypress = (e) => { 
+        if(e.key === 'Enter' && !e.shiftKey) { 
+            e.preventDefault(); 
+            generateEmail(); 
+        } 
+    };
+</script>
+
+</body>
+</html>
